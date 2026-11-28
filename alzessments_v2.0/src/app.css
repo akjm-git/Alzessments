@@ -186,6 +186,60 @@ h2 {
   font-size: 0.8rem;
 }
 
+.patient-list .row-actions {
+  display: flex;
+  flex: 0 0 auto;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+button.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  padding: 0;
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+button.icon-button:hover:not(:disabled) {
+  border-color: var(--red);
+  background: color-mix(in srgb, var(--red) 12%, transparent);
+  color: var(--red);
+  filter: none;
+}
+
+button.danger {
+  background: var(--red);
+  color: #0b1220;
+}
+
+.modal {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  z-index: 40;
+  width: min(420px, calc(100% - 2rem));
+  padding: 1.25rem;
+  transform: translate(-50%, -50%);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 24px 60px rgb(0 0 0 / 45%);
+}
+
+.modal h2 {
+  margin: 0.15rem 0 0.5rem;
+}
+
+.modal .muted {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
 .instrument {
   display: flex;
   align-items: center;

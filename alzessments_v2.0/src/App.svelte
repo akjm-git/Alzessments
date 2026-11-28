@@ -24,6 +24,8 @@
   let patientError = $state('');
   let patientSheetOpen = $state(false);
   let userMenuOpen = $state(false);
+  let deleteTarget = $state<Patient | null>(null);
+  let deleteError = $state('');
 
   let result = $state<Score | null>(null);
   let history = $state<Assessment[]>([]);
@@ -111,6 +113,43 @@
     patientError = '';
   }
 
+  function askDeletePatient(patient: Patient) {
+    deleteError = '';
+    deleteTarget = patient;
+  }
+
+  function cancelDeletePatient() {
+    deleteTarget = null;
+    deleteError = '';
+  }
+
+  async function confirmDeletePatient() {
+    const patient = deleteTarget;
+    if (!patient) {
+      return;
+    }
+
+    try {
+      // Remove the patient together with every score recorded against them.
+      await db.transaction('rw', db.patients, db.assessments, async () => {
+        await db.assessments.where('patientId').equals(patient.id).delete();
+        await db.patients.delete(patient.id);
+      });
+    } catch (error) {
+      deleteError = error instanceof Error ? error.message : 'Could not delete patient.';
+      return;
+    }
+
+    if (selectedPatient?.id === patient.id) {
+      selectedPatient = null;
+      result = null;
+      history = [];
+    }
+
+    deleteTarget = null;
+    await loadPatients($currentAssessor?.id);
+  }
+
   function toggleUserMenu() {
     userMenuOpen = !userMenuOpen;
   }
@@ -131,6 +170,10 @@
     }
     if (userMenuOpen) {
       userMenuOpen = false;
+      return;
+    }
+    if (deleteTarget) {
+      cancelDeletePatient();
       return;
     }
     if (patientSheetOpen) {
@@ -220,6 +263,8 @@
     patientError = '';
     patientSheetOpen = false;
     userMenuOpen = false;
+    deleteTarget = null;
+    deleteError = '';
     view = 'auth';
   }
 </script>
@@ -329,13 +374,39 @@
                   <span class="muted">DOB {patient.dob}</span>
                 {/if}
               </div>
-              <button
-                type="button"
-                class="secondary"
-                onclick={() => openPatient(patient)}
-              >
-                Open
-              </button>
+              <div class="row-actions">
+                <button
+                  type="button"
+                  class="icon-button"
+                  aria-label="Delete {patient.name}"
+                  title="Delete patient"
+                  onclick={() => askDeletePatient(patient)}
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    width="16"
+                    height="16"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.8"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                    aria-hidden="true"
+                  >
+                    <path d="M4 7h16" />
+                    <path d="M9.5 7V5a1 1 0 0 1 1-1h3a1 1 0 0 1 1 1v2" />
+                    <path d="M6.5 7l.75 12.15A1.75 1.75 0 0 0 9 20.9h6a1.75 1.75 0 0 0 1.75-1.75L17.5 7" />
+                    <path d="M10.5 11v6M13.5 11v6" />
+                  </svg>
+                </button>
+                <button
+                  type="button"
+                  class="secondary"
+                  onclick={() => openPatient(patient)}
+                >
+                  Open
+                </button>
+              </div>
             </li>
           {/each}
         </ul>
@@ -394,6 +465,45 @@
             </button>
           </div>
         </form>
+      </div>
+    {/if}
+
+    {#if deleteTarget}
+      <button
+        type="button"
+        class="sheet-backdrop"
+        aria-label="Cancel patient deletion"
+        onclick={cancelDeletePatient}
+        transition:fade={{ duration: 150 }}
+      ></button>
+
+      <div
+        class="modal"
+        role="alertdialog"
+        aria-modal="true"
+        aria-labelledby="delete-patient-title"
+        aria-describedby="delete-patient-body"
+        transition:fade={{ duration: 150 }}
+      >
+        <p class="eyebrow">Delete patient</p>
+        <h2 id="delete-patient-title">Delete {deleteTarget.name}?</h2>
+        <p id="delete-patient-body" class="muted">
+          The patient and all assessment scores saved for them will be removed. This cannot
+          be undone.
+        </p>
+
+        {#if deleteError}
+          <p class="error" role="alert">{deleteError}</p>
+        {/if}
+
+        <div class="actions">
+          <button type="button" class="danger" onclick={confirmDeletePatient}>
+            Delete patient
+          </button>
+          <button type="button" class="secondary" onclick={cancelDeletePatient}>
+            Cancel
+          </button>
+        </div>
       </div>
     {/if}
   {:else if view === 'patient' && selectedPatient}
