@@ -63,6 +63,31 @@ h2 {
   line-height: 1.5;
 }
 
+.page-nav {
+  display: flex;
+  align-items: center;
+  margin-bottom: 0.75rem;
+}
+
+button.back-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2rem;
+  height: 2rem;
+  padding: 0;
+  border-color: var(--border);
+  background: transparent;
+  color: var(--muted);
+}
+
+button.back-button:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
+  filter: none;
+}
+
 .card {
   background: var(--surface);
   border: 1px solid var(--border);

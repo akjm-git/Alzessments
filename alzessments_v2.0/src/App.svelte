@@ -280,7 +280,7 @@
 
     {#if $currentAssessor}
       <div class="session">
-        {#if view !== 'patients'}
+        {#if view === 'faq' || view === 'result'}
           <button type="button" class="ghost" onclick={goPatients}>Patients</button>
         {/if}
 
@@ -507,6 +507,30 @@
       </div>
     {/if}
   {:else if view === 'patient' && selectedPatient}
+    <nav class="page-nav">
+      <button
+        type="button"
+        class="back-button"
+        aria-label="Back to patients"
+        title="Back to patients"
+        onclick={goPatients}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M15 6l-6 6 6 6" />
+        </svg>
+      </button>
+    </nav>
+
     <section class="card">
       <p class="eyebrow">Patient</p>
       <h2>{selectedPatient.name}</h2>
@@ -562,6 +586,30 @@
       </div>
     </section>
   {:else if view === 'history' && selectedPatient}
+    <nav class="page-nav">
+      <button
+        type="button"
+        class="back-button"
+        aria-label="Back to patient"
+        title="Back to patient"
+        onclick={backToPatient}
+      >
+        <svg
+          viewBox="0 0 24 24"
+          width="18"
+          height="18"
+          fill="none"
+          stroke="currentColor"
+          stroke-width="2"
+          stroke-linecap="round"
+          stroke-linejoin="round"
+          aria-hidden="true"
+        >
+          <path d="M15 6l-6 6 6 6" />
+        </svg>
+      </button>
+    </nav>
+
     <section class="card">
       <p class="eyebrow">FAQ history · {selectedPatient.name}</p>
 
@@ -588,7 +636,6 @@
       {/if}
 
       <div class="actions">
-        <button type="button" onclick={backToPatient}>Patient home</button>
         <button type="button" class="secondary" onclick={startFaq}>Take FAQ again</button>
       </div>
     </section>
