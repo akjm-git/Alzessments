@@ -70,6 +70,150 @@ h2 {
   padding: 1.25rem;
 }
 
+.instruments {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1rem;
+}
+
+.card + .card {
+  margin-top: 1rem;
+}
+
+.card-heading {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.card-heading h2 {
+  margin: 0;
+}
+
+.card-heading button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  border-radius: 0;
+  background: rgb(0 0 0 / 55%);
+  cursor: default;
+}
+
+.sheet-backdrop:hover {
+  filter: none;
+}
+
+.sheet {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  z-index: 21;
+  width: min(380px, 100%);
+  padding: 1.25rem;
+  overflow-y: auto;
+  background: var(--surface);
+  border-left: 1px solid var(--border);
+  box-shadow: -20px 0 40px rgb(0 0 0 / 35%);
+}
+
+.sheet-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 0.75rem;
+}
+
+.sheet-header h2 {
+  margin: 0;
+}
+
+.sheet-close {
+  flex: 0 0 auto;
+  padding: 0 0.25rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-size: 1.5rem;
+  font-weight: 400;
+  line-height: 1;
+}
+
+.sheet-close:hover:not(:disabled) {
+  color: var(--text);
+  filter: none;
+}
+
+.patient-list {
+  list-style: none;
+  margin: 1rem 0 0;
+  padding: 0;
+  display: grid;
+  gap: 0.5rem;
+}
+
+.patient-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.patient-list li:last-child {
+  border-bottom: 0;
+}
+
+.patient-list li > div {
+  display: grid;
+  gap: 0.15rem;
+}
+
+.patient-list .muted {
+  font-size: 0.8rem;
+}
+
+.instrument {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1rem;
+}
+
+.instrument h2 {
+  margin: 0.15rem 0 0.35rem;
+}
+
+.instrument .muted {
+  margin: 0;
+  font-size: 0.9rem;
+}
+
+.instrument button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 480px) {
+  .instrument {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+}
+
 label {
   display: block;
   margin: 0.9rem 0;
@@ -99,7 +243,7 @@ button {
   border: 1px solid transparent;
   border-radius: 8px;
   padding: 0.7rem 1rem;
-  background: var(--accent);
+  background: var(--green);
   color: #0b1220;
   font: inherit;
   font-weight: 650;
@@ -129,6 +273,10 @@ button.ghost {
   font-weight: 500;
 }
 
+button.ghost:hover:not(:disabled) {
+  background: var(--border);
+}
+
 .actions {
   display: flex;
   flex-wrap: wrap;
@@ -141,6 +289,55 @@ button.ghost {
   align-items: center;
   gap: 0.6rem;
   color: var(--muted);
+}
+
+.user-menu {
+  position: relative;
+}
+
+.user-trigger {
+  padding: 0.35rem 0.5rem;
+  border: 0;
+  background: transparent;
+  color: var(--muted);
+  font-weight: 500;
+}
+
+.user-trigger:hover:not(:disabled) {
+  background: var(--border);
+  color: var(--text);
+  filter: none;
+}
+
+.user-menu-popover {
+  position: absolute;
+  top: calc(100% + 0.4rem);
+  right: 0;
+  z-index: 30;
+  min-width: 140px;
+  padding: 0.35rem;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgb(0 0 0 / 35%);
+}
+
+.menu-item {
+  display: block;
+  width: 100%;
+  padding: 0.55rem 0.65rem;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--text);
+  font: inherit;
+  font-weight: 500;
+  text-align: left;
+}
+
+.menu-item:hover:not(:disabled) {
+  background: var(--border);
+  filter: none;
 }
 
 .error {
@@ -207,6 +404,23 @@ button.ghost {
 .band-dependent {
   background: color-mix(in srgb, var(--red) 18%, transparent);
   color: var(--red);
+}
+
+.chart {
+  margin: 1rem 0 1.25rem;
+  padding: 0.75rem;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+
+.chart .eyebrow {
+  margin-bottom: 0.5rem;
+}
+
+.chart > .muted {
+  margin: 0.5rem 0 0;
+  font-size: 0.8rem;
 }
 
 .history {

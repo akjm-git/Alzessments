@@ -1,35 +1,51 @@
 <script lang="ts">
+  import { fade, fly } from 'svelte/transition';
   import FaqRunner from './lib/components/FaqRunner.svelte';
-  import { createUser, signIn } from './lib/auth';
-  import { db, type Assessment } from './lib/db';
+  import ScoreChart from './lib/components/ScoreChart.svelte';
+  import { createAssessor, signInAssessor } from './lib/auth';
+  import { db, type Assessment, type Patient } from './lib/db';
+  import { INSTRUMENTS } from './lib/instruments';
   import { faqBand, scoreFaq } from './lib/scoring/faq';
-  import { currentUser } from './lib/stores/session';
-  import type { AnswerMap, Score } from './lib/types';
+  import { currentAssessor } from './lib/stores/session';
+  import type { AnswerMap, InstrumentId, Score } from './lib/types';
 
-  type View = 'auth' | 'faq' | 'result' | 'history';
+  type View = 'auth' | 'patients' | 'patient' | 'faq' | 'result' | 'history';
 
   let view = $state<View>('auth');
   let username = $state('');
   let password = $state('');
   let authError = $state('');
   let busy = $state(false);
+
+  let patients = $state<Patient[]>([]);
+  let selectedPatient = $state<Patient | null>(null);
+  let newPatientName = $state('');
+  let newPatientDob = $state('');
+  let patientError = $state('');
+  let patientSheetOpen = $state(false);
+  let userMenuOpen = $state(false);
+
   let result = $state<Score | null>(null);
   let history = $state<Assessment[]>([]);
+  let faqHistory = $derived(history.filter((entry) => entry.instrument === 'FAQ'));
 
   async function authenticate(mode: 'signin' | 'create') {
     authError = '';
     busy = true;
 
     try {
-      const user =
+      const assessor =
         mode === 'signin'
-          ? await signIn(username, password)
-          : await createUser(username, password);
+          ? await signInAssessor(username, password)
+          : await createAssessor(username, password);
 
-      currentUser.set(user);
+      currentAssessor.set(assessor);
       password = '';
+      selectedPatient = null;
       result = null;
-      view = 'faq';
+      history = [];
+      await loadPatients(assessor.id);
+      view = 'patients';
     } catch (error) {
       authError = error instanceof Error ? error.message : 'Something went wrong.';
     } finally {
@@ -37,18 +53,115 @@
     }
   }
 
+  async function loadPatients(assessorId?: number) {
+    const id = assessorId ?? $currentAssessor?.id;
+    if (!id) {
+      patients = [];
+      return;
+    }
+
+    patients = await db.patients.where('assessorId').equals(id).sortBy('name');
+  }
+
   function handleSignIn(event: SubmitEvent) {
     event.preventDefault();
     void authenticate('signin');
+  }
+
+  async function addPatient(event: SubmitEvent) {
+    event.preventDefault();
+    patientError = '';
+
+    const name = newPatientName.trim();
+    if (!name) {
+      patientError = 'Patient name is required.';
+      return;
+    }
+    if (!$currentAssessor) {
+      return;
+    }
+
+    try {
+      await db.patients.add({
+        assessorId: $currentAssessor.id,
+        name,
+        dob: newPatientDob || undefined,
+        createdAt: new Date().toISOString(),
+      });
+    } catch (error) {
+      patientError = error instanceof Error ? error.message : 'Could not add patient.';
+      return;
+    }
+
+    newPatientName = '';
+    newPatientDob = '';
+    patientSheetOpen = false;
+    await loadPatients($currentAssessor.id);
+  }
+
+  function openPatientSheet() {
+    patientError = '';
+    newPatientName = '';
+    newPatientDob = '';
+    patientSheetOpen = true;
+  }
+
+  function closePatientSheet() {
+    patientSheetOpen = false;
+    patientError = '';
+  }
+
+  function toggleUserMenu() {
+    userMenuOpen = !userMenuOpen;
+  }
+
+  function handleWindowClick(event: MouseEvent) {
+    if (!userMenuOpen) {
+      return;
+    }
+    if (event.target instanceof Element && event.target.closest('.user-menu')) {
+      return;
+    }
+    userMenuOpen = false;
+  }
+
+  function handleKeydown(event: KeyboardEvent) {
+    if (event.key !== 'Escape') {
+      return;
+    }
+    if (userMenuOpen) {
+      userMenuOpen = false;
+      return;
+    }
+    if (patientSheetOpen) {
+      closePatientSheet();
+    }
+  }
+
+  function openPatient(patient: Patient) {
+    selectedPatient = patient;
+    result = null;
+    history = [];
+    view = 'patient';
+  }
+
+  function startInstrument(id: InstrumentId) {
+    if (id !== 'FAQ' || !selectedPatient) {
+      return;
+    }
+
+    result = null;
+    view = 'faq';
   }
 
   async function completeFaq(answers: AnswerMap) {
     const score = scoreFaq(answers);
     result = score;
 
-    if ($currentUser) {
+    if ($currentAssessor && selectedPatient) {
       await db.assessments.add({
-        userId: $currentUser.id,
+        assessorId: $currentAssessor.id,
+        patientId: selectedPatient.id,
         instrument: 'FAQ',
         total: score.total,
         max: score.max,
@@ -62,52 +175,104 @@
   }
 
   async function showHistory() {
-    if (!$currentUser) {
+    if (!selectedPatient) {
       return;
     }
 
-    const rows = await db.assessments.where('userId').equals($currentUser.id).toArray();
+    const rows = await db.assessments
+      .where('patientId')
+      .equals(selectedPatient.id)
+      .toArray();
+
     rows.sort((a, b) => b.takenAt.localeCompare(a.takenAt));
     history = rows;
     view = 'history';
   }
 
-  function startFaq() {
+  function backToPatient() {
     result = null;
-    view = 'faq';
+    view = 'patient';
+  }
+
+  function startFaq() {
+    startInstrument('FAQ');
+  }
+
+  function goPatients() {
+    selectedPatient = null;
+    result = null;
+    history = [];
+    view = 'patients';
+    void loadPatients();
   }
 
   function signOut() {
-    currentUser.set(null);
+    currentAssessor.set(null);
+    patients = [];
+    selectedPatient = null;
+    newPatientName = '';
+    newPatientDob = '';
     result = null;
     history = [];
     username = '';
     password = '';
     authError = '';
+    patientError = '';
+    patientSheetOpen = false;
+    userMenuOpen = false;
     view = 'auth';
   }
 </script>
+
+<svelte:window onkeydown={handleKeydown} onclick={handleWindowClick} />
 
 <main>
   <header>
     <div>
       <h1>Alzessments</h1>
-      <p class="eyebrow">v2 scaffold · FAQ vertical slice</p>
+      <p class="eyebrow">v2 scaffold · assessor / patient model</p>
     </div>
 
-    {#if $currentUser}
+    {#if $currentAssessor}
       <div class="session">
-        <span>{$currentUser.username}</span>
-        <button type="button" class="ghost" onclick={signOut}>Sign out</button>
+        {#if view !== 'patients'}
+          <button type="button" class="ghost" onclick={goPatients}>Patients</button>
+        {/if}
+
+        <div class="user-menu">
+          <button
+            type="button"
+            class="user-trigger"
+            aria-haspopup="menu"
+            aria-expanded={userMenuOpen}
+            onclick={toggleUserMenu}
+          >
+            {$currentAssessor.username}
+          </button>
+
+          {#if userMenuOpen}
+            <div class="user-menu-popover" role="menu" aria-label="Account menu">
+              <button
+                type="button"
+                class="menu-item"
+                role="menuitem"
+                onclick={signOut}
+              >
+                Sign out
+              </button>
+            </div>
+          {/if}
+        </div>
       </div>
     {/if}
   </header>
 
   {#if view === 'auth'}
     <section class="card">
-      <h2>Sign in or create an account</h2>
+      <h2>Assessor sign in</h2>
       <p class="muted">
-        Local prototype. Accounts and scores stay in this browser's IndexedDB.
+        Local prototype. The signed-in account is the assessor; patients and scores are
+        stored in this browser's IndexedDB.
       </p>
 
       <form onsubmit={handleSignIn}>
@@ -137,18 +302,140 @@
             disabled={busy}
             onclick={() => void authenticate('create')}
           >
-            Create account
+            Create assessor account
           </button>
         </div>
       </form>
     </section>
-  {:else if view === 'faq'}
-    {#if $currentUser}
-      <FaqRunner oncomplete={completeFaq} />
+  {:else if view === 'patients'}
+    <section class="card">
+      <div class="card-heading">
+        <div>
+          <p class="eyebrow">Assessor home</p>
+          <h2>Your patients</h2>
+        </div>
+        <button type="button" onclick={openPatientSheet}>Add patient</button>
+      </div>
+
+      {#if patients.length === 0}
+        <p class="muted">No patients yet. Use Add patient to create one.</p>
+      {:else}
+        <ul class="patient-list">
+          {#each patients as patient (patient.id)}
+            <li>
+              <div>
+                <strong>{patient.name}</strong>
+                {#if patient.dob}
+                  <span class="muted">DOB {patient.dob}</span>
+                {/if}
+              </div>
+              <button
+                type="button"
+                class="secondary"
+                onclick={() => openPatient(patient)}
+              >
+                Open
+              </button>
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </section>
+
+    {#if patientSheetOpen}
+      <button
+        type="button"
+        class="sheet-backdrop"
+        aria-label="Close add patient form"
+        onclick={closePatientSheet}
+        transition:fade={{ duration: 150 }}
+      ></button>
+
+      <div
+        class="sheet"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="add-patient-title"
+        transition:fly={{ x: 320, duration: 200 }}
+      >
+        <div class="sheet-header">
+          <div>
+            <p class="eyebrow">New record</p>
+            <h2 id="add-patient-title">Add patient</h2>
+          </div>
+          <button
+            type="button"
+            class="sheet-close"
+            aria-label="Close add patient form"
+            onclick={closePatientSheet}
+          >
+            ×
+          </button>
+        </div>
+
+        <form onsubmit={addPatient}>
+          <label>
+            Name
+            <input bind:value={newPatientName} required />
+          </label>
+          <label>
+            Date of birth (optional)
+            <input type="date" bind:value={newPatientDob} />
+          </label>
+
+          {#if patientError}
+            <p class="error" role="alert">{patientError}</p>
+          {/if}
+
+          <div class="actions">
+            <button type="submit">Add patient</button>
+            <button type="button" class="secondary" onclick={closePatientSheet}>
+              Cancel
+            </button>
+          </div>
+        </form>
+      </div>
     {/if}
+  {:else if view === 'patient' && selectedPatient}
+    <section class="card">
+      <p class="eyebrow">Patient</p>
+      <h2>{selectedPatient.name}</h2>
+      {#if selectedPatient.dob}
+        <p class="muted">Date of birth: {selectedPatient.dob}</p>
+      {/if}
+      <p class="muted">Choose an assessment for this patient.</p>
+
+      <div class="actions">
+        <button type="button" class="secondary" onclick={showHistory}>
+          View history
+        </button>
+      </div>
+    </section>
+
+    <section class="instruments">
+      {#each INSTRUMENTS as instrument (instrument.id)}
+        <article class="card instrument">
+          <div>
+            <p class="eyebrow">{instrument.shortName} · max {instrument.max}</p>
+            <h2>{instrument.name}</h2>
+            <p class="muted">{instrument.description}</p>
+          </div>
+          {#if instrument.implemented}
+            <button type="button" onclick={() => startInstrument(instrument.id)}>
+              Start
+            </button>
+          {:else}
+            <button type="button" disabled>Coming next</button>
+          {/if}
+        </article>
+      {/each}
+    </section>
+  {:else if view === 'faq' && selectedPatient}
+    <p class="muted">Assessing <strong>{selectedPatient.name}</strong> with the FAQ.</p>
+    <FaqRunner oncomplete={completeFaq} />
   {:else if view === 'result' && result}
     <section class="card">
-      <p class="eyebrow">FAQ result</p>
+      <p class="eyebrow">FAQ result · {selectedPatient?.name}</p>
       <p class="score">{result.total}<span>/{result.max}</span></p>
       <p class="band band-{result.band.key}">{result.band.label}</p>
       <p class="muted">
@@ -158,18 +445,29 @@
 
       <div class="actions">
         <button type="button" onclick={showHistory}>View history</button>
+        <button type="button" class="secondary" onclick={backToPatient}>
+          Patient home
+        </button>
         <button type="button" class="secondary" onclick={startFaq}>Take FAQ again</button>
       </div>
     </section>
-  {:else if view === 'history'}
+  {:else if view === 'history' && selectedPatient}
     <section class="card">
-      <p class="eyebrow">FAQ history</p>
+      <p class="eyebrow">FAQ history · {selectedPatient.name}</p>
 
-      {#if history.length === 0}
-        <p class="muted">No previous scores yet.</p>
+      {#if faqHistory.length === 0}
+        <p class="muted">No previous FAQ scores for this patient yet.</p>
       {:else}
+        <div class="chart">
+          <p class="eyebrow">Dependency over assessments</p>
+          <ScoreChart points={faqHistory} />
+          {#if faqHistory.length > 8}
+            <p class="muted">Showing the 8 most recent of {faqHistory.length} scores.</p>
+          {/if}
+        </div>
+
         <ul class="history">
-          {#each history as entry}
+          {#each faqHistory as entry}
             <li>
               <span>{new Date(entry.takenAt).toLocaleString()}</span>
               <strong>{entry.total}/{entry.max}</strong>
@@ -180,10 +478,8 @@
       {/if}
 
       <div class="actions">
-        <button type="button" onclick={startFaq}>Take FAQ again</button>
-        <button type="button" class="secondary" onclick={() => (view = 'result')}>
-          Back to result
-        </button>
+        <button type="button" onclick={backToPatient}>Patient home</button>
+        <button type="button" class="secondary" onclick={startFaq}>Take FAQ again</button>
       </div>
     </section>
   {/if}

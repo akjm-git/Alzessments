@@ -1,4 +1,4 @@
 import { writable } from 'svelte/store';
-import type { User } from '../db';
+import type { Assessor } from '../db';
 
-export const currentUser = writable<User | null>(null);
+export const currentAssessor = writable<Assessor | null>(null);

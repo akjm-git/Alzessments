@@ -1,12 +1,11 @@
+import type { ItemDefinition } from '../types';
+
 export interface FaqOption {
   value: number;
   label: string;
 }
 
-export interface FaqItem {
-  id: string;
-  prompt: string;
-}
+export type FaqItem = ItemDefinition;
 
 /**
  * FAQ options and values as used in v1 (faqActivity / strings.xml).

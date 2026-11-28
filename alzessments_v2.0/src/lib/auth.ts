@@ -1,4 +1,4 @@
-import { db, type User } from './db';
+import { db, type Assessor } from './db';
 
 const encoder = new TextEncoder();
 const PBKDF2_ITERATIONS = 600_000;
@@ -31,7 +31,7 @@ export function normalizeUsername(username: string): string {
   return username.trim().toLowerCase();
 }
 
-export async function createUser(username: string, password: string): Promise<User> {
+export async function createAssessor(username: string, password: string): Promise<Assessor> {
   const normalized = normalizeUsername(username);
   if (!normalized) {
     throw new Error('Username is required.');
@@ -39,33 +39,33 @@ export async function createUser(username: string, password: string): Promise<Us
   if (password.length < 8) {
     throw new Error('Password must be at least 8 characters.');
   }
-  if (await db.users.where('username').equals(normalized).first()) {
+  if (await db.assessors.where('username').equals(normalized).first()) {
     throw new Error('Username already taken.');
   }
 
   const salt = crypto.getRandomValues(new Uint8Array(16));
   const passwordHash = await derive(password, salt);
-  const user = {
+  const assessor = {
     username: normalized,
     passwordHash,
     salt: toHex(salt),
     createdAt: new Date().toISOString(),
   };
 
-  const id = await db.users.add(user);
-  return { ...user, id };
+  const id = await db.assessors.add(assessor);
+  return { ...assessor, id };
 }
 
-export async function signIn(username: string, password: string): Promise<User> {
+export async function signInAssessor(username: string, password: string): Promise<Assessor> {
   const normalized = normalizeUsername(username);
-  const user = await db.users.where('username').equals(normalized).first();
-  if (!user) {
-    throw new Error('No account with that username.');
+  const assessor = await db.assessors.where('username').equals(normalized).first();
+  if (!assessor) {
+    throw new Error('No assessor account with that username.');
   }
 
-  const passwordHash = await derive(password, fromHex(user.salt));
-  if (passwordHash !== user.passwordHash) {
+  const passwordHash = await derive(password, fromHex(assessor.salt));
+  if (passwordHash !== assessor.passwordHash) {
     throw new Error('Incorrect password.');
   }
-  return user;
+  return assessor;
 }
